@@ -175,3 +175,15 @@ def test_parse_json_tolerates_fences():
     from app.llm import parse_json
     assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
     assert parse_json('Here you go: {"a": 2} hope it helps') == {"a": 2}
+
+
+def test_same_quote_counted_once_across_kinds():
+    from app.pipeline import canonical_ids, dedupe_ids
+    ev = [
+        {"eid": "E1", "interview_id": "I1", "quote": "I lost almost 40 crates, that's about 60,000 shillings."},
+        {"eid": "E2", "interview_id": "I1", "quote": "I spent around 4,500 on chemicals that week alone."},
+        {"eid": "E3", "interview_id": "I1", "quote": "I lost almost 40 crates, thats about 60,000 shillings"},
+        {"eid": "E4", "interview_id": "I2", "quote": "I lost almost 40 crates, that's about 60,000 shillings."},
+    ]
+    canon = canonical_ids(ev)
+    assert dedupe_ids(["E1", "E3", "E2", "E4", "E9"], canon) == ["E1", "E2", "E4"]

@@ -266,6 +266,21 @@ Return JSON:
 Make 3 to 7 themes. A theme may rest on a single item, it will be marked weak. Do not merge unrelated pains."""
 
 
+def canonical_ids(evidence: list[dict]) -> dict:
+    """Map every evidence id to the first id with the same quote from the same interview.
+
+    One sentence can be both a pain and a money signal; it is still one piece of
+    evidence, so themes, verdicts and the memo must never list it twice.
+    """
+    first: dict = {}
+    return {e["eid"]: first.setdefault((e.get("interview_id"), _norm(e.get("quote", "")).replace("'", "")), e["eid"])
+            for e in evidence}
+
+
+def dedupe_ids(ids, canon: dict) -> list:
+    return list(dict.fromkeys(canon[x] for x in (ids or []) if x in canon))
+
+
 def synthesize(llm: LLMClient, extractions: list[dict]) -> dict:
     evidence = number_evidence(extractions)
     total = len(extractions)
@@ -275,12 +290,13 @@ def synthesize(llm: LLMClient, extractions: list[dict]) -> dict:
                 "label": e["label"], "quote": e["quote"]} for e in evidence]
     raw = llm.chat_json(SYNTH_SYSTEM, _payload(SYNTH_INSTRUCTIONS, {"evidence": compact}), task="synthesize")
     by_id = {e["eid"]: e for e in evidence}
+    canon = canonical_ids(evidence)
     themes = []
     for i, t in enumerate(raw.get("themes") or [], start=1):
         if not isinstance(t, dict) or not t.get("title"):
             continue
-        ids = [x for x in dict.fromkeys(t.get("evidence_ids") or []) if x in by_id]
-        counter = [x for x in dict.fromkeys(t.get("counter_evidence_ids") or []) if x in by_id and x not in ids]
+        ids = dedupe_ids(t.get("evidence_ids"), canon)
+        counter = [x for x in dedupe_ids(t.get("counter_evidence_ids"), canon) if x not in ids]
         if not ids:
             continue  # a theme with no real evidence is dropped, not shown
         interviews = sorted({by_id[x]["interview_id"] for x in ids})
@@ -326,10 +342,11 @@ One result per assumption, in order."""
 def test_assumptions(llm: LLMClient, assumptions: list[str], accepted_themes: list[dict],
                      evidence: list[dict]) -> list[dict]:
     by_id = {e["eid"]: e for e in evidence}
+    canon = canonical_ids(evidence)
     theme_payload = [{
         "title": t["title"], "description": t.get("description", ""),
         "evidence": [{"id": x, "quote": by_id[x]["quote"], "interview": by_id[x]["interview_id"]}
-                     for x in t.get("evidence_ids", []) + t.get("counter_evidence_ids", []) if x in by_id],
+                     for x in dedupe_ids(t.get("evidence_ids", []) + t.get("counter_evidence_ids", []), canon)],
     } for t in accepted_themes]
     raw = llm.chat_json(ASSUME_SYSTEM,
                         _payload(ASSUME_INSTRUCTIONS, {"assumptions": assumptions, "themes": theme_payload}),
@@ -342,8 +359,8 @@ def test_assumptions(llm: LLMClient, assumptions: list[str], accepted_themes: li
             raw_by_idx.setdefault(r["assumption_index"], r)
     for i, text in enumerate(assumptions):
         r = raw_by_idx.get(i, {})
-        sup = [x for x in r.get("supporting_ids") or [] if x in allowed]
-        con = [x for x in r.get("contradicting_ids") or [] if x in allowed]
+        sup = [x for x in dedupe_ids(r.get("supporting_ids"), canon) if x in allowed]
+        con = [x for x in dedupe_ids(r.get("contradicting_ids"), canon) if x in allowed and x not in sup]
         verdict = r.get("verdict", "untested")
         if verdict not in {"supported", "contradicted", "mixed", "untested"}:
             verdict = "untested"
