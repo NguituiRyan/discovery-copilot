@@ -2,6 +2,8 @@
 
 **From customer interview notes to evidence-backed founder decisions, on free models only.**
 
+**Try it:** https://discovery-copilot-bnv9.onrender.com (free, no sign-up; press **Load sample interviews**. Free hosting sleeps when idle, so the first load can take about a minute.)
+
 Founders are told to "talk to customers", then spend hours rereading messy notes, hunting for quotes and arguing with themselves about what it all means. Discovery Copilot does the slow reading and sorting. Every decision stays with the founder.
 
 ![Architecture](docs/architecture.svg)
