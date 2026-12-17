@@ -1,0 +1,32 @@
+{
+ "product": "A low-cost sensor kit that warns small greenhouse farmers about crop disease risk before it spreads",
+ "note": "Synthetic interviews written for this demo. They are not real people.",
+ "assumptions": [
+  "Small greenhouse farmers lose a meaningful share of their harvest to disease every season",
+  "Farmers notice disease too late because they cannot check humidity and temperature often enough",
+  "Farmers would pay a monthly subscription for early disease warnings",
+  "Agronomists and extension officers are too expensive or too slow to reach farmers in time"
+ ],
+ "interviews": [
+  {
+   "label": "Wanjiru, tomato grower, Naivasha (2 greenhouses)",
+   "text": "Q: Tell me about the last time you lost crops in the greenhouse.\nA: In March, late blight. By the time I saw the brown spots it was already in half the plants. I lost almost 40 crates, that's about 60,000 shillings.\nQ: How did you find out?\nA: My worker told me on a Monday. I only go to the greenhouse two or three times a week because I also run a shop in town.\nQ: What did you do?\nA: I called the agrovet and bought Ridomil, sprayed everything. I spent around 4,500 on chemicals that week alone.\nQ: Do you track temperature or humidity?\nA: I have a cheap thermometer hanging inside but honestly I rarely look at it.\nQ: Wouldn't it be great to get an alert on your phone?\nA: Yes, that would be very nice."
+  },
+  {
+   "label": "Otieno, capsicum farmer, Kisumu (1 greenhouse)",
+   "text": "Q: Walk me through a normal week in the greenhouse.\nA: I am there every morning before 7. I open the sides when it gets hot, close them in the evening.\nQ: When did you last have a disease problem?\nA: Powdery mildew last year in the cold season. It was not so bad, I caught it early because I am there every day. Maybe I lost 5 percent.\nQ: How do you decide when to spray?\nA: I spray every 10 days whether I see something or not, the agrovet told me that is safer. It costs me around 2,000 every time.\nQ: Would you pay for a sensor that tells you when to spray?\nA: Maybe, if it is cheap. But I am already there every day so I see things myself."
+  },
+  {
+   "label": "Mary, tomato and cucumber, Kiambu (3 greenhouses)",
+   "text": "Q: Tell me about the biggest headache in the greenhouses this year.\nA: Disease, every season. Bacterial wilt and blight. This year I removed one whole greenhouse of tomatoes in July, I lost the full crop.\nQ: What did that cost you?\nA: The seedlings, the fertilizer, the labour. More than 150,000 shillings for that greenhouse.\nQ: How do you get advice?\nA: The extension officer comes maybe once in three months, and when I call he says he is busy in another ward. I pay a private agronomist 3,000 per visit when it is serious.\nQ: What have you tried to catch problems earlier?\nA: I bought a digital humidity meter from Jumia for 1,800 but the battery died and I never replaced it.\nQ: Don't you think farmers need technology like this?\nA: Of course, technology is the future."
+  },
+  {
+   "label": "Kiprop, seedling nursery, Eldoret (2 greenhouses)",
+   "text": "Q: How do you manage the climate in your greenhouses?\nA: I have a WhatsApp group with three other nursery owners. When one of us sees damping off we warn the others to check.\nQ: When did you last lose seedlings?\nA: In April, damping off killed about 3,000 seedlings in one night after heavy rain. The air was very humid and I did not open the vents.\nQ: How did you find out?\nA: In the morning they were all fallen over. Nothing you can do then.\nQ: What do you pay for now to protect the seedlings?\nA: Fungicide every week, about 1,500, and I pay a boy 300 a day to watch the vents but he goes home at 5.\nQ: How much would you pay for our app monthly?\nA: Maybe 500 shillings a month, if it really works."
+  },
+  {
+   "label": "Achieng, tomato grower, Machakos (1 greenhouse, part-time)",
+   "text": "Q: Tell me about the last season.\nA: It was okay. I work in Nairobi during the week so my brother checks the greenhouse. Sometimes he forgets to close the sides.\nQ: Have you lost crops to disease?\nA: Some blight in the rainy season. I don't really know how much, maybe 10 crates. I didn't count.\nQ: How do you get advice when something goes wrong?\nA: I watch YouTube videos and ask in a Facebook group for tomato farmers. People answer quickly there and it is free.\nQ: What do you spend on the greenhouse each month?\nA: Mostly chemicals and my brother's transport. I don't keep records."
+  }
+ ]
+}

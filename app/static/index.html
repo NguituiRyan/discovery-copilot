@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discovery Copilot: from interview notes to founder decisions</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Discovery Copilot</div>
+  <p class="tag">Turn customer interview notes into evidence-backed decisions. The AI finds the evidence. You make the calls.</p>
+  <ol class="steps" id="stepper">
+    <li data-step="1" class="active">1. Notes</li>
+    <li data-step="2">2. Evidence</li>
+    <li data-step="3">3. Your review</li>
+    <li data-step="4">4. Your decisions</li>
+    <li data-step="5">5. Memo</li>
+  </ol>
+</header>
+
+<main>
+  <!-- STEP 1 -->
+  <section id="s1" class="panel">
+    <h2>What are you testing?</h2>
+    <label>Your idea, in one line
+      <input id="product" placeholder="e.g. A sensor kit that warns greenhouse farmers about disease before it spreads">
+    </label>
+    <label>Your assumptions (one per line). These are the beliefs you want the interviews to test.
+      <textarea id="assumptions" rows="4" placeholder="Farmers lose money to disease every season&#10;Farmers would pay monthly for early warnings"></textarea>
+    </label>
+    <h3>Interview notes</h3>
+    <p class="hint">Paste each interview as its own block. Raw notes are fine. Include your own questions if you wrote them down, so we can check them for bias.</p>
+    <div id="interviews"></div>
+    <div class="row">
+      <button id="addInterview" class="ghost">+ Add interview</button>
+      <button id="loadSample" class="ghost">Load sample interviews</button>
+    </div>
+    <div class="row end">
+      <span id="modelInfo" class="muted"></span>
+      <button id="analyze" class="primary">Find the evidence</button>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section id="s2" class="panel hidden">
+    <h2>Evidence found</h2>
+    <p class="hint">Every quote below was checked by code against your notes. Quotes the model could not back up word for word were removed and are listed separately, so nothing invented reaches your decisions.</p>
+    <div id="extractions"></div>
+    <div class="row end"><button id="toReview" class="primary">Review the themes</button></div>
+  </section>
+
+  <!-- STEP 3: HUMAN CHECKPOINT 1 -->
+  <section id="s3" class="panel hidden">
+    <h2>Checkpoint 1: do you agree with these themes?</h2>
+    <p class="hint">Nothing moves forward until you decide on each theme. Read the quotes, the counter-evidence and the other explanation. Accepting a weak theme (one interview) asks you to say why, because one voice is easy to over-read.</p>
+    <div id="themes"></div>
+    <div class="row end"><span id="themeStatus" class="muted"></span><button id="testAssumptions" class="primary" disabled>Test my assumptions</button></div>
+  </section>
+
+  <!-- STEP 4: HUMAN CHECKPOINT 2 -->
+  <section id="s4" class="panel hidden">
+    <h2>Checkpoint 2: what do you decide?</h2>
+    <p class="hint">The verdicts below only use themes you accepted. The decision for each assumption is yours, and you write the reason in your own words.</p>
+    <div id="assumptionResults"></div>
+    <div class="row end"><span id="decisionStatus" class="muted"></span><button id="makeMemo" class="primary" disabled>Write my memo</button></div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section id="s5" class="panel hidden">
+    <h2>Your discovery memo</h2>
+    <div id="questions"></div>
+    <pre id="memo"></pre>
+    <div class="row">
+      <button id="copyMemo" class="ghost">Copy</button>
+      <button id="downloadMemo" class="ghost">Download .md</button>
+      <button id="restart" class="ghost">Start a new round</button>
+    </div>
+    <div id="runStats" class="stats"></div>
+  </section>
+
+  <div id="error" class="error hidden"></div>
+  <div id="busy" class="busy hidden"><div class="spinner"></div><span id="busyText">Working...</span></div>
+</main>
+
+<footer>
+  Runs on free, open-weight models. Your notes are sent to the model to be read and are not stored by this app.
+  The AI proposes; you decide.
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

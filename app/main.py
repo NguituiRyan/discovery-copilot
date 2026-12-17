@@ -1,0 +1,118 @@
+"""Discovery Copilot web app (FastAPI).
+
+Stateless by design: the browser keeps the session, the server keeps nothing.
+Interview notes are sent to the configured free model and never stored.
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import pipeline
+from .llm import LLMClient, LLMConfig, LLMError
+
+STATIC = Path(__file__).parent / "static"
+MAX_INTERVIEWS = 12
+MAX_CHARS = 20000
+
+app = FastAPI(title="Discovery Copilot")
+_mock_factory = None  # tests install a deterministic mock here
+
+
+def make_client() -> LLMClient:
+    cfg = LLMConfig.from_env()
+    return LLMClient(cfg, mock=_mock_factory() if _mock_factory else None)
+
+
+class Interview(BaseModel):
+    id: str = Field(max_length=20)
+    label: str = Field(default="", max_length=80)
+    text: str = Field(min_length=40, max_length=MAX_CHARS)
+
+
+class AnalyzeIn(BaseModel):
+    product: str = Field(default="", max_length=300)
+    interviews: list[Interview] = Field(min_length=1, max_length=MAX_INTERVIEWS)
+
+
+class AssumptionsIn(BaseModel):
+    assumptions: list[str] = Field(min_length=1, max_length=10)
+    themes: list[dict]
+    evidence: list[dict]
+
+
+class NextIn(BaseModel):
+    assumptions: list[dict] = Field(max_length=10)
+
+
+class MemoIn(BaseModel):
+    state: dict
+
+
+def _meter(llm: LLMClient, started: float) -> dict:
+    return {"model": llm.config.public_info(), "calls": llm.calls, "tokens": llm.tokens,
+            "seconds": round(time.time() - started, 1)}
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, **LLMConfig.from_env().public_info()}
+
+
+@app.post("/api/analyze")
+def analyze(body: AnalyzeIn):
+    """Steps 1-3: extract + verify each interview, then propose themes."""
+    started = time.time()
+    llm = make_client()
+    try:
+        extractions = [pipeline.extract_interview(llm, iv.model_dump()) for iv in body.interviews]
+        synthesis = pipeline.synthesize(llm, extractions)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {"extractions": extractions, **synthesis, "meter": _meter(llm, started)}
+
+
+@app.post("/api/assumptions")
+def assumptions(body: AssumptionsIn):
+    """Step 4: runs only on the themes the founder accepted at checkpoint 1."""
+    accepted = [t for t in body.themes if t.get("decision") == "accept"]
+    if not accepted:
+        raise HTTPException(status_code=400, detail="Accept at least one theme first.")
+    started = time.time()
+    llm = make_client()
+    try:
+        results = pipeline.test_assumptions(llm, body.assumptions, accepted, body.evidence)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {"assumptions": results, "meter": _meter(llm, started)}
+
+
+@app.post("/api/next")
+def next_questions(body: NextIn):
+    """Step 5: questions for the assumptions the founder chose to test next."""
+    started = time.time()
+    llm = make_client()
+    try:
+        qs = pipeline.next_round(llm, body.assumptions)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {"questions": qs, "meter": _meter(llm, started)}
+
+
+@app.post("/api/memo", response_class=PlainTextResponse)
+def memo(body: MemoIn):
+    """Step 6: no model call. The memo is built from the founder's decisions."""
+    return pipeline.build_memo(body.state)
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
