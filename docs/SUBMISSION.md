@@ -78,7 +78,7 @@ The manual times are our estimate from our own interview rounds. The app shows t
 - **Failure cases:** if the model is rate-limited or returns broken output, the app retries and then shows a clear error without losing the founder's work on the page. If no quote can be verified, no theme is shown rather than an invented one.
 
 ## Challenges we ran into
-Keeping a free model honest. Early versions produced fluent themes with made-up quotes. Moving quote checking, theme strength and verdict rules into plain code fixed that and made the output reproducible.
+Keeping a free model honest. Early versions produced fluent themes with made-up quotes. Moving quote checking, theme strength and verdict rules into plain code fixed that and made the output reproducible. Speed was the second problem: the free reasoning models took 40 to 60 seconds per call, so a run took over six minutes. Switching reasoning off on an open-weight model that allows it, and reading the interviews in parallel, cut a run's model time to about two minutes. Free models also retire without warning (two of our first choices were gone by test day), so the app now falls back through a chain of free models.
 
 ## What's next
 Audio transcription with an open-weight speech model, and tracking assumptions across several rounds of interviews.
