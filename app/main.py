@@ -55,6 +55,17 @@ class MemoIn(BaseModel):
     state: dict
 
 
+def _model_error(exc: LLMError) -> HTTPException:
+    """Turn a model failure into a message a founder (or a judge) can act on."""
+    text = str(exc)
+    if "429" in text or "rate" in text.lower():
+        return HTTPException(status_code=503, detail=(
+            "The free model is busy or today's free limit is used up. Your work on this page is safe: "
+            "wait a minute and press the button again, or run Discovery Copilot locally with your own "
+            "free key (see the README)."))
+    return HTTPException(status_code=502, detail=f"The model could not answer properly ({text[:200]}). Please try again.")
+
+
 def _meter(llm: LLMClient, started: float) -> dict:
     used = llm.models_used()
     return {"model": used[0], "models": used, "calls": llm.calls, "tokens": llm.tokens,
@@ -83,7 +94,7 @@ def analyze(body: AnalyzeIn):
                                         body.interviews))
         synthesis = pipeline.synthesize(llm, extractions)
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise _model_error(exc)
     return {"extractions": extractions, **synthesis, "meter": _meter(llm, started)}
 
 
@@ -98,7 +109,7 @@ def assumptions(body: AssumptionsIn):
     try:
         results = pipeline.test_assumptions(llm, body.assumptions, accepted, body.evidence)
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise _model_error(exc)
     return {"assumptions": results, "meter": _meter(llm, started)}
 
 
@@ -110,7 +121,7 @@ def next_questions(body: NextIn):
     try:
         qs = pipeline.next_round(llm, body.assumptions)
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise _model_error(exc)
     return {"questions": qs, "meter": _meter(llm, started)}
 
 
