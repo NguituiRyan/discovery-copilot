@@ -9,6 +9,11 @@ Configuration (environment variables):
     LLM_API_KEY    the provider's free API key (not needed for ollama/mock)
     LLM_MODEL      optional override of the provider's default model
     LLM_BASE_URL   optional override of the provider's endpoint
+    LLM_FALLBACKS  optional comma list of backups tried in order when the main
+                   model is rate-limited or down, e.g.
+                   "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,gemini".
+                   Each backup reads its key from <PROVIDER>_API_KEY
+                   (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY).
 
 "mock" is a deterministic stand-in used ONLY by the automated tests. It does
 not call any model and must never be used for a demo.
@@ -30,11 +35,11 @@ PRESETS = {
     },
     "gemini": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-2.0-flash",  # Google AI Studio free tier
+        "model": "gemini-2.5-flash",  # Google AI Studio free tier (2.0 Flash was retired)
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
-        "model": "meta-llama/llama-3.3-70b-instruct:free",
+        "model": "z-ai/glm-5.3:free",  # open-weight GLM, OpenRouter free tier
     },
     "ollama": {
         "base_url": "http://localhost:11434/v1",
@@ -62,8 +67,28 @@ class LLMConfig:
             provider=provider,
             base_url=os.getenv("LLM_BASE_URL", preset["base_url"]).rstrip("/"),
             model=os.getenv("LLM_MODEL", preset["model"]),
-            api_key=os.getenv("LLM_API_KEY", ""),
+            api_key=os.getenv("LLM_API_KEY", "") or os.getenv(f"{provider.upper()}_API_KEY", ""),
         )
+
+    @classmethod
+    def fallbacks_from_env(cls) -> list["LLMConfig"]:
+        """Backup models from LLM_FALLBACKS ("provider" or "provider:model", comma separated)."""
+        out = []
+        for item in os.getenv("LLM_FALLBACKS", "").split(","):
+            item = item.strip()
+            if not item:
+                continue
+            provider, _, model = item.partition(":")
+            provider = provider.strip().lower()
+            preset = PRESETS.get(provider)
+            if not preset:
+                continue
+            key = os.getenv(f"{provider.upper()}_API_KEY", "")
+            if provider != "ollama" and not key:
+                continue
+            out.append(cls(provider=provider, base_url=preset["base_url"],
+                           model=model.strip() or preset["model"], api_key=key))
+        return out
 
     def public_info(self) -> dict:
         """What the UI shows about the model in use (never the key)."""
@@ -77,11 +102,18 @@ class LLMClient:
     which the AI Disclosure Statement asks for.
     """
 
-    def __init__(self, config: LLMConfig | None = None, mock=None):
+    def __init__(self, config: LLMConfig | None = None, mock=None,
+                 fallbacks: list[LLMConfig] | None = None):
         self.config = config or LLMConfig.from_env()
+        self.fallbacks = fallbacks if fallbacks is not None else (
+            [] if config is not None else LLMConfig.fallbacks_from_env())
         self.mock = mock
         self.calls = 0
         self.tokens = 0
+        self.used: list[dict] = []  # every model that actually answered, for the disclosure meter
+
+    def models_used(self) -> list[dict]:
+        return self.used or [self.config.public_info()]
 
     def chat_json(self, system: str, user: str, *, temperature: float = 0.2,
                   max_retries: int = 2, task: str = "") -> dict:
@@ -92,11 +124,23 @@ class LLMClient:
             self.calls += 1
             return self.mock(task, user)
 
-        if self.config.provider != "ollama" and not self.config.api_key:
+        chain = [c for c in [self.config, *self.fallbacks]
+                 if c.provider == "ollama" or c.api_key]
+        if not chain:
             raise LLMError(
                 f"No API key set for {self.config.provider}. Create a free key and set LLM_API_KEY."
             )
 
+        errors = []
+        for cfg in chain:
+            try:
+                return self._chat_one(cfg, system, user, temperature, max_retries)
+            except LLMError as exc:
+                errors.append(f"{cfg.provider}/{cfg.model}: {exc}")
+        raise LLMError(" | ".join(errors)[:600])
+
+    def _chat_one(self, cfg: LLMConfig, system: str, user: str, temperature: float,
+                  max_retries: int) -> dict:
         messages = [
             {"role": "system", "content": system + "\nRespond with one valid JSON object only."},
             {"role": "user", "content": user},
@@ -104,39 +148,48 @@ class LLMClient:
         last_error = ""
         for attempt in range(max_retries + 1):
             try:
-                data = self._post(messages, temperature)
+                data = self._post(cfg, messages, temperature)
                 self.calls += 1
                 usage = data.get("usage") or {}
                 self.tokens += int(usage.get("total_tokens") or 0)
                 content = data["choices"][0]["message"]["content"]
-                return parse_json(content)
-            except (httpx.HTTPError, KeyError, ValueError, IndexError) as exc:
+                result = parse_json(content)
+                info = cfg.public_info()
+                if info not in self.used:
+                    self.used.append(info)
+                return result
+            except httpx.HTTPStatusError as exc:
+                last_error = f"HTTP {exc.response.status_code}: {exc.response.text[:200]}"
+                code = exc.response.status_code
+                if code in (401, 403, 404):
+                    break  # bad key or retired model: retrying won't help, try the next model
+                time.sleep(4 * (attempt + 1) if code == 429 else 1)  # free tiers rate-limit; back off
+            except httpx.HTTPError as exc:
+                last_error = str(exc) or exc.__class__.__name__
+                time.sleep(1)
+            except (KeyError, ValueError, IndexError, TypeError) as exc:
                 last_error = str(exc)
-                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
-                    time.sleep(4 * (attempt + 1))  # free tiers rate-limit; back off
-                else:
-                    time.sleep(1)
                 messages.append({
                     "role": "user",
                     "content": "Your last reply was not valid JSON for the schema. Reply again with valid JSON only.",
                 })
-        raise LLMError(f"Model call failed after {max_retries + 1} tries: {last_error[:300]}")
+        raise LLMError(f"failed after {attempt + 1} tries: {last_error[:300]}")
 
-    def _post(self, messages: list, temperature: float) -> dict:
+    def _post(self, cfg: LLMConfig, messages: list, temperature: float) -> dict:
         headers = {"Content-Type": "application/json"}
-        if self.config.api_key:
-            headers["Authorization"] = f"Bearer {self.config.api_key}"
+        if cfg.api_key:
+            headers["Authorization"] = f"Bearer {cfg.api_key}"
         body = {
-            "model": self.config.model,
+            "model": cfg.model,
             "messages": messages,
             "temperature": temperature,
             "response_format": {"type": "json_object"},
         }
         with httpx.Client(timeout=90) as client:
-            resp = client.post(f"{self.config.base_url}/chat/completions", headers=headers, json=body)
+            resp = client.post(f"{cfg.base_url}/chat/completions", headers=headers, json=body)
             if resp.status_code == 400 and "response_format" in resp.text:
                 body.pop("response_format")  # some free endpoints don't support JSON mode
-                resp = client.post(f"{self.config.base_url}/chat/completions", headers=headers, json=body)
+                resp = client.post(f"{cfg.base_url}/chat/completions", headers=headers, json=body)
             resp.raise_for_status()
             return resp.json()
 

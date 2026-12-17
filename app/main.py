@@ -55,7 +55,8 @@ class MemoIn(BaseModel):
 
 
 def _meter(llm: LLMClient, started: float) -> dict:
-    return {"model": llm.config.public_info(), "calls": llm.calls, "tokens": llm.tokens,
+    used = llm.models_used()
+    return {"model": used[0], "models": used, "calls": llm.calls, "tokens": llm.tokens,
             "seconds": round(time.time() - started, 1)}
 
 

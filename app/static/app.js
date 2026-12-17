@@ -162,7 +162,9 @@ async function makeMemo() {
   const minutes = S.startedAt ? Math.max(1, Math.round((Date.now() - S.startedAt) / 60000)) : 0;
   const calls = S.meters.reduce((n, m) => n + m.calls, 0);
   const tokens = S.meters.reduce((n, m) => n + m.tokens, 0);
-  const model = S.meters.length ? `${S.meters[0].model.model} via ${S.meters[0].model.provider}` : "";
+  const seen = new Map();
+  S.meters.forEach((m) => (m.models || [m.model]).forEach((x) => seen.set(`${x.model} via ${x.provider}`, 1)));
+  const model = [...seen.keys()].join(", ");
   $("runStats").textContent = `This round took you ${minutes} minute(s) for ${S.total_interviews} interview(s). Model: ${model}. ${calls} model calls, about ${tokens} tokens.`;
   show(5);
 }
