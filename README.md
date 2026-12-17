@@ -44,8 +44,8 @@ Open http://localhost:8000 and press **Load sample interviews** to try it with f
 | Provider | Model (default) | Key |
 |---|---|---|
 | `groq` (default) | Llama 3.3 70B, open weights | free key from console.groq.com |
-| `gemini` | Gemini 2.0 Flash | free key from Google AI Studio |
-| `openrouter` | `meta-llama/llama-3.3-70b-instruct:free` | free OpenRouter key |
+| `gemini` | Gemini 2.5 Flash | free key from Google AI Studio |
+| `openrouter` | `nvidia/nemotron-3-ultra-550b-a55b:free` (open weights, reasoning switched off for speed) | free OpenRouter key |
 | `ollama` | `llama3.1:8b` on your own computer | none |
 
 Set `LLM_PROVIDER`, `LLM_API_KEY` and optionally `LLM_MODEL`. No paid plan is needed or supported.

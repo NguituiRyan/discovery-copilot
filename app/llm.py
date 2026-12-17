@@ -11,7 +11,7 @@ Configuration (environment variables):
     LLM_BASE_URL   optional override of the provider's endpoint
     LLM_FALLBACKS  optional comma list of backups tried in order when the main
                    model is rate-limited or down, e.g.
-                   "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,gemini".
+                   "openrouter:z-ai/glm-5.3:free,gemini".
                    Each backup reads its key from <PROVIDER>_API_KEY
                    (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY).
 
@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass
 
@@ -39,7 +40,7 @@ PRESETS = {
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
-        "model": "z-ai/glm-5.3:free",  # open-weight GLM, OpenRouter free tier
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",  # open-weight NVIDIA Nemotron, OpenRouter free tier
     },
     "ollama": {
         "base_url": "http://localhost:11434/v1",
@@ -111,6 +112,7 @@ class LLMClient:
         self.calls = 0
         self.tokens = 0
         self.used: list[dict] = []  # every model that actually answered, for the disclosure meter
+        self._lock = threading.Lock()  # interviews are read in parallel
 
     def models_used(self) -> list[dict]:
         return self.used or [self.config.public_info()]
@@ -149,14 +151,16 @@ class LLMClient:
         for attempt in range(max_retries + 1):
             try:
                 data = self._post(cfg, messages, temperature)
-                self.calls += 1
                 usage = data.get("usage") or {}
-                self.tokens += int(usage.get("total_tokens") or 0)
+                with self._lock:
+                    self.calls += 1
+                    self.tokens += int(usage.get("total_tokens") or 0)
                 content = data["choices"][0]["message"]["content"]
                 result = parse_json(content)
                 info = cfg.public_info()
-                if info not in self.used:
-                    self.used.append(info)
+                with self._lock:
+                    if info not in self.used:
+                        self.used.append(info)
                 return result
             except httpx.HTTPStatusError as exc:
                 last_error = f"HTTP {exc.response.status_code}: {exc.response.text[:200]}"
@@ -185,8 +189,15 @@ class LLMClient:
             "temperature": temperature,
             "response_format": {"type": "json_object"},
         }
-        with httpx.Client(timeout=90) as client:
+        if cfg.provider == "openrouter":
+            # Extraction needs no chain of thought: switching reasoning off makes a call
+            # about 7x faster on reasoning models (40s -> 6s per interview on Nemotron).
+            body["reasoning"] = {"enabled": False}
+        with httpx.Client(timeout=120) as client:
             resp = client.post(f"{cfg.base_url}/chat/completions", headers=headers, json=body)
+            if resp.status_code == 400 and "easoning" in resp.text and "reasoning" in body:
+                body.pop("reasoning")  # some models make reasoning mandatory
+                resp = client.post(f"{cfg.base_url}/chat/completions", headers=headers, json=body)
             if resp.status_code == 400 and "response_format" in resp.text:
                 body.pop("response_format")  # some free endpoints don't support JSON mode
                 resp = client.post(f"{cfg.base_url}/chat/completions", headers=headers, json=body)

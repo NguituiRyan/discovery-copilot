@@ -6,6 +6,7 @@ Interview notes are sent to the configured free model and never stored.
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -76,7 +77,10 @@ def analyze(body: AnalyzeIn):
     started = time.time()
     llm = make_client()
     try:
-        extractions = [pipeline.extract_interview(llm, iv.model_dump()) for iv in body.interviews]
+        # Interviews are independent, so read them in parallel (order is kept).
+        with ThreadPoolExecutor(max_workers=min(5, len(body.interviews))) as pool:
+            extractions = list(pool.map(lambda iv: pipeline.extract_interview(llm, iv.model_dump()),
+                                        body.interviews))
         synthesis = pipeline.synthesize(llm, extractions)
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
