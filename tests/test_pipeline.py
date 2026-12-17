@@ -82,6 +82,40 @@ def test_leading_questions():
     assert not pipeline.is_leading("What did you spend on fungicide last month?")
 
 
+def test_evidence_integrity_and_memo():
+    notes = ("  - Founder: Did you lose 80 crates last season?\nA: No, I lost a few.\n"
+             "Q: Wouldn't it be great to get an alert?\nA: Yes, that would be very nice.\n"
+             "Q: What else?\nA: Sounds great.\nA: I would definitely buy that.\n"
+             "A: We spent 40,000 shillings on a sensor last year.")
+    quotes = ["Did you lose 80 crates last season?", "Yes, that would be very nice.",
+              "Sounds great.", "I would definitely buy that", "We spent 40,000 shillings on a sensor last year"]
+
+    class Model:
+        def chat_json(self, *args, **kwargs):
+            return {"pains": [{"pain": "claim", "quote": q} for q in quotes]}
+
+    ex = pipeline.extract_interview(Model(), {"id": "I1", "text": notes})
+    assert ex["rejected_quotes"][0]["reason"] == "quote is from the interviewer, not the customer"
+    assert {w["quote"]: w["note"] for w in ex["weak_evidence"]} == {
+        quotes[1]: "answer to a leading question", quotes[2]: "compliment", quotes[3]: "hypothetical"}
+    assert [e["quote"] for e in ex["evidence"]] == [quotes[4]]
+    evidence = pipeline.number_evidence([ex])
+    memo = pipeline.build_memo({"evidence": evidence, "total_interviews": 1,
+        "themes": [{"title": "Spend", "strength": "weak", "interviews": ["I1"],
+                    "decision": "accept", "evidence_ids": ["E1"]}]})
+    assert quotes[4] in memo
+    assert all(q not in memo for q in quotes[:4])
+
+
+@pytest.mark.parametrize("prefix", ["Q:", "q.", "Interviewer:", "Me:", "Founder:", "I asked"])
+def test_interviewer_prefixes(prefix):
+    customer, leading, interviewer = pipeline.interviewee_passages(
+        f"  * {prefix} Would you buy a sensor?\nA: Yes, certainly.\nMore detail.\nQ: What happened?\nA: We spent money.")
+    assert len(interviewer) == 2
+    assert len(customer) == 2
+    assert leading == ["A: Yes, certainly.\nMore detail."]
+
+
 def test_full_flow(client):
     r = client.post("/api/analyze", json={"product": SAMPLE["product"], "interviews": interviews()})
     assert r.status_code == 200, r.text

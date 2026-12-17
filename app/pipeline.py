@@ -94,6 +94,48 @@ def is_leading(question: str) -> bool:
     return bool(find_leading_questions(question if question.endswith("?") else question + "?"))
 
 
+# Explicit interviewer prefixes, with optional note-taking bullets.
+INTERVIEWER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?(?:q\s*[:.]|interviewer\s*:|me\s*:|founder\s*:|i\s+asked\b)", re.I)
+
+
+def interviewee_passages(text: str) -> tuple[list[str], list[str], list[str]]:
+    """Split customer turns, leading-question answers, and interviewer lines."""
+    customer, leading_answers, interviewer = [], [], []
+    answer: list[str] = []
+    leading = False
+
+    def finish() -> None:
+        if answer:
+            passage = "\n".join(answer)
+            customer.append(passage)
+            if leading:
+                leading_answers.append(passage)
+            answer.clear()
+
+    for line in text.splitlines():
+        if INTERVIEWER_LINE.match(line):
+            finish()
+            interviewer.append(line)
+            leading = bool(find_leading_questions(line))
+        elif line.strip():
+            answer.append(line)
+    finish()
+    return customer, leading_answers, interviewer
+
+
+# Deliberately explicit phrase patterns for praise and future purchase intent;
+# statements of past spending or behaviour alone do not match these patterns.
+WEAK_QUOTE_PATTERNS = (
+    ("hypothetical", re.compile(r"\b(?:i\s+would\s+(?:definitely\s+)?(?:buy|pay)|i'd\s+(?:definitely\s+)?(?:buy|pay)|would\s+definitely\s+(?:use|buy)|if\s+it\s+existed\s*,?\s*i(?:'d|\s+would))\b", re.I)),
+    ("compliment", re.compile(r"\b(?:that\s+would\s+be\s+(?:very\s+)?(?:nice|great|cool|helpful)|love\s+it|sounds\s+great|i\s+like\s+it)\b", re.I)),
+)
+
+
+def weak_quote_reason(quote: str) -> str | None:
+    quote = quote.replace("\u2019", "'")
+    return next((reason for reason, pattern in WEAK_QUOTE_PATTERNS if pattern.search(quote)), None)
+
+
 def strength_label(n_interviews: int, total: int) -> str:
     if total == 0:
         return "weak"
@@ -144,6 +186,10 @@ def extract_interview(llm: LLMClient, interview: dict) -> dict:
         "weak_evidence": [],
         "leading_questions": find_leading_questions(text),
     }
+    customer, leading_answers, interviewer = interviewee_passages(text)
+    def matches(quote: str, passages: list[str]) -> bool:
+        return any(verify_quote(quote, passage) for passage in passages)
+
     kinds = (("pains", "pain", "pain"), ("workarounds", "workaround", "what"), ("money_signals", "money", "signal"))
     for key, kind, label_field in kinds:
         for item in raw.get(key) or []:
@@ -155,13 +201,30 @@ def extract_interview(llm: LLMClient, interview: dict) -> dict:
                 continue
             entry = {"kind": kind, "label": label[:120], "quote": quote[:400],
                      "intensity": item.get("intensity", "medium") if kind == "pain" else None}
-            if verify_quote(quote, text):
-                result["evidence"].append(entry)
-            else:
+            if not matches(quote, customer):
+                if matches(quote, interviewer):
+                    entry["reason"] = "quote is from the interviewer, not the customer"
                 result["rejected_quotes"].append(entry)
+            else:
+                reason = ("answer to a leading question" if matches(quote, leading_answers)
+                          else weak_quote_reason(quote))
+                if reason:
+                    result["weak_evidence"].append({"quote": entry["quote"], "note": reason})
+                else:
+                    result["evidence"].append(entry)
     for item in raw.get("compliments_or_hypotheticals") or []:
-        if isinstance(item, dict) and verify_quote(str(item.get("quote", "")), text):
-            result["weak_evidence"].append({"quote": str(item["quote"])[:400], "note": str(item.get("note", ""))[:200]})
+        if not isinstance(item, dict):
+            continue
+        quote = str(item.get("quote", "")).strip().strip('"')
+        if matches(quote, customer):
+            note = ("answer to a leading question" if matches(quote, leading_answers)
+                    else weak_quote_reason(quote) or str(item.get("note", ""))[:200])
+            result["weak_evidence"].append({"quote": quote[:400], "note": note})
+        else:
+            entry = {"label": "Weak evidence", "quote": quote[:400]}
+            if matches(quote, interviewer):
+                entry["reason"] = "quote is from the interviewer, not the customer"
+            result["rejected_quotes"].append(entry)
     return result
 
 

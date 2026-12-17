@@ -9,7 +9,7 @@ Founders are told to "talk to customers", then spend hours rereading messy notes
 ## What it does
 
 1. **Extract**: for each interview, pulls out pains, current workarounds and money already spent, each backed by a word-for-word quote.
-2. **Verify (code, not AI)**: checks every quote against the notes and removes any the model could not back up. Flags leading questions in the founder's own notes (Mom Test rules), and keeps compliments and "I would buy it" statements out of the evidence.
+2. **Verify (code, not AI)**: checks quotes against interviewee lines only, removing unverifiable or interviewer-only quotes. Moves answers immediately following flagged leading questions into weak evidence, and uses documented phrase patterns to move compliments and hypothetical purchase intent there too. Only remaining evidence feeds themes and assumption verdicts.
 3. **Synthesize**: groups evidence into themes, with evidence against each theme and another way to read it. Theme strength (strong / moderate / weak) is computed by code from how many interviews support it.
 4. **Checkpoint 1 (founder)**: accept or reject each theme. Rejecting, or accepting a theme that rests on one interview, requires a written reason.
 5. **Test assumptions**: checks the founder's assumptions against the accepted themes only. Code forces "untested" when no evidence is cited.
@@ -23,6 +23,17 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # then put your free key in .env
 export $(grep -v '^#' .env | xargs)
+uvicorn app.main:app --reload
+```
+
+On Windows, in PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:LLM_PROVIDER="groq"
+$env:LLM_API_KEY="..."
 uvicorn app.main:app --reload
 ```
 

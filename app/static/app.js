@@ -73,8 +73,8 @@ function renderExtractions() {
   $("extractions").innerHTML = S.extractions.map((x) => {
     const ev = x.evidence.map((e) => `<div class="quote"><b>${esc(e.kind)}:</b> ${esc(e.label)}${e.intensity ? ` <span class="badge ${e.intensity === "high" ? "weak" : "moderate"}">${esc(e.intensity)}</span>` : ""}<br>“${esc(e.quote)}”</div>`).join("") || `<p class="muted">No verified evidence in this interview.</p>`;
     const lead = x.leading_questions.length ? `<div class="flag"><b>${x.leading_questions.length} leading question(s) in your notes.</b> Answers to these are weak evidence.<ul>${x.leading_questions.map((q) => `<li>“${esc(q.question)}”: ${esc(q.why)}</li>`).join("")}</ul></div>` : "";
-    const weak = x.weak_evidence.length ? `<details><summary>${x.weak_evidence.length} compliment(s) or hypothetical(s), not counted as evidence</summary>${x.weak_evidence.map((w) => `<div class="quote">“${esc(w.quote)}” <small>${esc(w.note)}</small></div>`).join("")}</details>` : "";
-    const rej = x.rejected_quotes.length ? `<details><summary>${x.rejected_quotes.length} item(s) removed because the quote is not in your notes</summary>${x.rejected_quotes.map((r) => `<div class="quote">${esc(r.label)}: “${esc(r.quote)}”</div>`).join("")}</details>` : "";
+    const weak = x.weak_evidence.length ? `<details><summary>${x.weak_evidence.length} weak item(s) not counted as evidence: compliments, hypotheticals, answers to leading questions</summary>${x.weak_evidence.map((w) => `<div class="quote">“${esc(w.quote)}” <small>${esc(w.note)}</small></div>`).join("")}</details>` : "";
+    const rej = x.rejected_quotes.length ? `<details><summary>${x.rejected_quotes.length} item(s) removed because the quote could not be verified as customer evidence</summary>${x.rejected_quotes.map((r) => `<div class="quote">${esc(r.label)}: “${esc(r.quote)}” ${r.reason ? `<small>${esc(r.reason)}</small>` : ""}</div>`).join("")}</details>` : "";
     return `<div class="card"><h4>${esc(x.label)}</h4><div class="muted">${esc(x.segment)}</div><p>${esc(x.summary)}</p>${ev}${lead}${weak}${rej}</div>`;
   }).join("");
 }
