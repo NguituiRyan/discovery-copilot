@@ -105,25 +105,37 @@ SPEAKER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?([A-Za-z][\w'’.]*(?:[ ][
 def questioning_speaker(lines: list[str]) -> str | None:
     """In notes labelled by speaker name, return the label of the one who clearly asks the questions.
 
-    Founders often write "Ryan: ..." instead of "Q: ...". Lines that already carry an interviewer
-    label are left out of the count, so mixed notes still work. A speaker is only picked on clear
-    evidence: at least two lines with a question, questions in at least half their lines, and a
-    higher share of questions than every other labelled speaker. Otherwise nothing changes.
+    Founders often write "Ryan: ..." instead of "Q: ...". Lines with an interviewer label are left
+    out of the count, and whoever replies straight after one is a customer and can never be picked.
+    A speaker is only picked on clear evidence: at least two lines with a question, questions in at
+    least half their lines, and a higher share of questions than every other labelled speaker.
+    Otherwise nothing changes.
     """
     stats: dict[str, list[int]] = {}
+    answerers: set[str] = set()
+    after_question = False
     for line in lines:
+        if not line.strip():
+            continue
         if INTERVIEWER_LINE.match(line):
+            after_question = True
             continue
         match = SPEAKER_LINE.match(line)
         if match:
-            counts = stats.setdefault(match.group(1).lower(), [0, 0])
+            label = match.group(1).lower()
+            if after_question:
+                answerers.add(label)
+            counts = stats.setdefault(label, [0, 0])
             counts[0] += 1
             counts[1] += "?" in line
+        after_question = False
     ranked = sorted(((q / n, q, label) for label, (n, q) in stats.items()), reverse=True)
-    if len(ranked) < 2:
+    candidates = [r for r in ranked if r[2] not in answerers]
+    if len(ranked) < 2 or not candidates:
         return None
-    (share, questions, label), (next_share, _, _) = ranked[0], ranked[1]
-    return label if questions >= 2 and share >= 0.5 and share > next_share else None
+    share, questions, label = candidates[0]
+    others = [r[0] for r in ranked if r[2] != label]
+    return label if questions >= 2 and share >= 0.5 and share > max(others) else None
 
 
 def is_interviewer_line(line: str, asker: str | None) -> bool:

@@ -241,3 +241,17 @@ def test_questioning_customer_is_not_taken_for_the_interviewer():
     customer, _, interviewer = pipeline.interviewee_passages(notes)
     assert interviewer == []
     assert pipeline.verify_quote("I lost 40 crates.", "\n".join(customer))
+
+
+def test_customer_who_replies_to_q_lines_keeps_their_evidence():
+    notes = ("Q: What happened last season?\n"
+             "Wanjiru: Blight again. Why does it always come in the rain?\n"
+             "Notes: she showed the receipt.\n"
+             "Q: What did you do?\n"
+             "Wanjiru: I sprayed. What else can you do?\n"
+             "Notes: agrovet bill on the table.\n"
+             "Q: What did it cost?\n"
+             "Wanjiru: I spent around 4,500 on chemicals that week alone.")
+    customer, _, interviewer = pipeline.interviewee_passages(notes)
+    assert len(interviewer) == 3
+    assert pipeline.verify_quote("I spent around 4,500 on chemicals that week alone.", "\n".join(customer))
