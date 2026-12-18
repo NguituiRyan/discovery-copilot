@@ -27,7 +27,9 @@ _mock_factory = None  # tests install a deterministic mock here
 
 def make_client() -> LLMClient:
     cfg = LLMConfig.from_env()
-    return LLMClient(cfg, mock=_mock_factory() if _mock_factory else None)
+    # Pass the backups explicitly: given an explicit config, LLMClient would otherwise use none.
+    return LLMClient(cfg, mock=_mock_factory() if _mock_factory else None,
+                     fallbacks=LLMConfig.fallbacks_from_env())
 
 
 class Interview(BaseModel):

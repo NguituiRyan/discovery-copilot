@@ -107,7 +107,7 @@ def test_evidence_integrity_and_memo():
     assert all(q not in memo for q in quotes[:4])
 
 
-@pytest.mark.parametrize("prefix", ["Q:", "q.", "Interviewer:", "Me:", "Founder:", "I asked"])
+@pytest.mark.parametrize("prefix", ["Q:", "q.", "Q1:", "Interviewer:", "Interviewer 1:", "Int:", "Researcher:", "Me:", "Founder:", "I asked"])
 def test_interviewer_prefixes(prefix):
     customer, leading, interviewer = pipeline.interviewee_passages(
         f"  * {prefix} Would you buy a sensor?\nA: Yes, certainly.\nMore detail.\nQ: What happened?\nA: We spent money.")
@@ -187,3 +187,32 @@ def test_same_quote_counted_once_across_kinds():
     ]
     canon = canonical_ids(ev)
     assert dedupe_ids(["E1", "E3", "E2", "E4", "E9"], canon) == ["E1", "E2", "E4"]
+
+
+def test_named_interviewer_is_found_by_their_questions():
+    notes = ("Ryan: Wouldn't it be great to get an alert on your phone?\n"
+             "Wanjiru: Yes, that would be amazing.\n"
+             "Ryan: When did you last lose a crop?\n"
+             "Wanjiru: In March. I lost 40 crates to blight.\n"
+             "Ryan (founder): What did that cost you?\n"
+             "Wanjiru: About 60,000 shillings.")
+    customer, leading, interviewer = pipeline.interviewee_passages(notes)
+    assert len(interviewer) == 3 and all(line.startswith("Ryan") for line in interviewer)
+    assert all(not p.startswith("Ryan") for p in customer)
+    assert leading == ["Wanjiru: Yes, that would be amazing."]
+    # the founder's own words can no longer be verified as customer evidence
+    assert not pipeline.verify_quote("Wouldn't it be great to get an alert on your phone?", "\n".join(customer))
+
+
+def test_unclear_speakers_change_nothing():
+    notes = "Mary: We lost the crop.\nJohn: It was bad.\nMary: The officer never came.\nJohn: We paid 3,000."
+    customer, _, interviewer = pipeline.interviewee_passages(notes)
+    assert interviewer == [] and len(customer) == 1
+
+
+def test_app_client_uses_configured_backups(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_FALLBACKS", "openrouter:z-ai/glm-5.3:free,openrouter:google/gemma-4-31b-it:free")
+    client = main.make_client()
+    assert [f.model for f in client.fallbacks] == ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]

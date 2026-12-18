@@ -95,7 +95,41 @@ def is_leading(question: str) -> bool:
 
 
 # Explicit interviewer prefixes, with optional note-taking bullets.
-INTERVIEWER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?(?:q\s*[:.]|interviewer\s*:|me\s*:|founder\s*:|i\s+asked\b)", re.I)
+INTERVIEWER_LINE = re.compile(
+    r"^\s*(?:[-*•‣▪]+\s*)?(?:q\s*\d*\s*[:.]|i\s+asked\b|"
+    r"(?:interviewer|int|researcher|moderator|host|founder|me|us|we)\s*\d*\s*:)", re.I)
+# "Ryan: ...", "Wanjiru (farmer): ...": a speaker label of up to three words before a colon.
+SPEAKER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?([A-Za-z][\w'’.]*(?:[ ][A-Za-z][\w'’.]*){0,2})\s*(?:\([^)]{0,40}\))?\s*:\s*\S")
+
+
+def questioning_speaker(lines: list[str]) -> str | None:
+    """In notes labelled by speaker name, return the label of the one who mostly asks questions.
+
+    Founders often write "Ryan: ..." instead of "Q: ...". The interviewer is then the speaker
+    whose lines are mostly questions. If the notes already use interviewer labels, or no speaker
+    clearly asks the questions, return None and change nothing.
+    """
+    stats: dict[str, list[int]] = {}
+    for line in lines:
+        if INTERVIEWER_LINE.match(line):
+            return None
+        match = SPEAKER_LINE.match(line)
+        if match:
+            counts = stats.setdefault(match.group(1).lower(), [0, 0])
+            counts[0] += 1
+            counts[1] += "?" in line
+    speakers = sorted(((q / n, label) for label, (n, q) in stats.items() if n >= 2), reverse=True)
+    if len(speakers) < 2:
+        return None
+    (top, label), (second, _) = speakers[0], speakers[1]
+    return label if top >= 0.5 and top > second else None
+
+
+def is_interviewer_line(line: str, asker: str | None) -> bool:
+    if INTERVIEWER_LINE.match(line):
+        return True
+    match = SPEAKER_LINE.match(line) if asker else None
+    return bool(match and match.group(1).lower() == asker)
 
 
 def interviewee_passages(text: str) -> tuple[list[str], list[str], list[str]]:
@@ -112,8 +146,10 @@ def interviewee_passages(text: str) -> tuple[list[str], list[str], list[str]]:
                 leading_answers.append(passage)
             answer.clear()
 
-    for line in text.splitlines():
-        if INTERVIEWER_LINE.match(line):
+    lines = text.splitlines()
+    asker = questioning_speaker(lines)
+    for line in lines:
+        if is_interviewer_line(line, asker):
             finish()
             interviewer.append(line)
             leading = bool(find_leading_questions(line))
