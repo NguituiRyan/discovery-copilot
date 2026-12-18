@@ -216,3 +216,28 @@ def test_app_client_uses_configured_backups(monkeypatch):
     monkeypatch.setenv("LLM_FALLBACKS", "openrouter:z-ai/glm-5.3:free,openrouter:google/gemma-4-31b-it:free")
     client = main.make_client()
     assert [f.model for f in client.fallbacks] == ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]
+
+
+def test_named_interviewer_found_in_mixed_labels():
+    notes = ("Q: Tell me about last season.\n"
+             "Wanjiru: It was hard, blight again.\n"
+             "Ryan: Wouldn't it be great to get an alert?\n"
+             "Wanjiru: Maybe.\n"
+             "Ryan: What did you spend on fungicide?\n"
+             "Wanjiru: About 4,500.")
+    customer, leading, interviewer = pipeline.interviewee_passages(notes)
+    assert len(interviewer) == 3 and not any(p.startswith("Ryan") for p in customer)
+    assert leading == ["Wanjiru: Maybe."]
+
+
+def test_questioning_customer_is_not_taken_for_the_interviewer():
+    notes = ("Ryan: Tell me about the last time you lost a crop?\n"
+             "Wanjiru: In March. Why do these things always happen in the rain?\n"
+             "Notes: she looked tired.\n"
+             "Wanjiru: I lost 40 crates. Can you believe it?\n"
+             "Notes: shows the receipt.\n"
+             "Wanjiru: My worker told me on a Monday.\n"
+             "Wanjiru: That cost about 60,000 shillings.")
+    customer, _, interviewer = pipeline.interviewee_passages(notes)
+    assert interviewer == []
+    assert pipeline.verify_quote("I lost 40 crates.", "\n".join(customer))

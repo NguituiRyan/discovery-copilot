@@ -103,26 +103,27 @@ SPEAKER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?([A-Za-z][\w'’.]*(?:[ ][
 
 
 def questioning_speaker(lines: list[str]) -> str | None:
-    """In notes labelled by speaker name, return the label of the one who mostly asks questions.
+    """In notes labelled by speaker name, return the label of the one who clearly asks the questions.
 
-    Founders often write "Ryan: ..." instead of "Q: ...". The interviewer is then the speaker
-    whose lines are mostly questions. If the notes already use interviewer labels, or no speaker
-    clearly asks the questions, return None and change nothing.
+    Founders often write "Ryan: ..." instead of "Q: ...". Lines that already carry an interviewer
+    label are left out of the count, so mixed notes still work. A speaker is only picked on clear
+    evidence: at least two lines with a question, questions in at least half their lines, and a
+    higher share of questions than every other labelled speaker. Otherwise nothing changes.
     """
     stats: dict[str, list[int]] = {}
     for line in lines:
         if INTERVIEWER_LINE.match(line):
-            return None
+            continue
         match = SPEAKER_LINE.match(line)
         if match:
             counts = stats.setdefault(match.group(1).lower(), [0, 0])
             counts[0] += 1
             counts[1] += "?" in line
-    speakers = sorted(((q / n, label) for label, (n, q) in stats.items() if n >= 2), reverse=True)
-    if len(speakers) < 2:
+    ranked = sorted(((q / n, q, label) for label, (n, q) in stats.items()), reverse=True)
+    if len(ranked) < 2:
         return None
-    (top, label), (second, _) = speakers[0], speakers[1]
-    return label if top >= 0.5 and top > second else None
+    (share, questions, label), (next_share, _, _) = ranked[0], ranked[1]
+    return label if questions >= 2 and share >= 0.5 and share > next_share else None
 
 
 def is_interviewer_line(line: str, asker: str | None) -> bool:
