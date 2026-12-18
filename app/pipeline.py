@@ -99,19 +99,20 @@ INTERVIEWER_LINE = re.compile(
     r"^\s*(?:[-*•‣▪]+\s*)?(?:q\s*\d*\s*[:.]|i\s+asked\b|"
     r"(?:interviewer|int|researcher|moderator|host|founder|me|us|we)\s*\d*\s*:)", re.I)
 # "Ryan: ...", "Wanjiru (farmer): ...": a speaker label of up to three words before a colon.
-SPEAKER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?([A-Za-z][\w'’.]*(?:[ ][A-Za-z][\w'’.]*){0,2})\s*(?:\([^)]{0,40}\))?\s*:\s*\S")
+SPEAKER_LINE = re.compile(r"^\s*(?:[-*•‣▪]+\s*)?([A-Za-z][\w'’.]*(?:[ ][A-Za-z0-9][\w'’.]*){0,2})\s*(?:\([^)]{0,40}\))?\s*:\s*\S")
 
 
 def questioning_speaker(lines: list[str]) -> str | None:
     """In notes labelled by speaker name, return the label of the one who clearly asks the questions.
 
-    Founders often write "Ryan: ..." instead of "Q: ...". Lines with an interviewer label are left
-    out of the count, and whoever replies straight after one is a customer and can never be picked.
-    A speaker is only picked on clear evidence: at least two lines with a question, questions in at
-    least half their lines, and a higher share of questions than every other labelled speaker.
-    Otherwise nothing changes.
+    Founders and transcription tools often write "Ryan: ..." or "Speaker 1: ..." instead of "Q: ...".
+    Lines with an interviewer label are left out of the count, and whoever replies straight after one
+    is a customer and can never be picked. A speaker is only picked on clear evidence: at least two
+    lines ending in a question mark, half or more of their lines ending in one, a higher share than
+    every other speaker, and shorter lines on average than everyone else (customers give the long
+    answers). Otherwise nothing changes, and the notes box asks founders to label their lines Q:.
     """
-    stats: dict[str, list[int]] = {}
+    stats: dict[str, list[int]] = {}  # label -> [lines, lines ending in "?", characters]
     answerers: set[str] = set()
     after_question = False
     for line in lines:
@@ -125,17 +126,26 @@ def questioning_speaker(lines: list[str]) -> str | None:
             label = match.group(1).lower()
             if after_question:
                 answerers.add(label)
-            counts = stats.setdefault(label, [0, 0])
+            counts = stats.setdefault(label, [0, 0, 0])
             counts[0] += 1
-            counts[1] += "?" in line
+            counts[1] += line.rstrip().endswith("?")
+            counts[2] += len(line[match.end(1):].strip(" :()"))
         after_question = False
-    ranked = sorted(((q / n, q, label) for label, (n, q) in stats.items()), reverse=True)
-    candidates = [r for r in ranked if r[2] not in answerers]
-    if len(ranked) < 2 or not candidates:
+    if len(stats) < 2:
         return None
-    share, questions, label = candidates[0]
-    others = [r[0] for r in ranked if r[2] != label]
-    return label if questions >= 2 and share >= 0.5 and share > max(others) else None
+    ranked = sorted(((q / n, label) for label, (n, q, _) in stats.items()), reverse=True)
+    candidates = [label for _, label in ranked if label not in answerers]
+    if not candidates:
+        return None
+    label = candidates[0]
+    n, questions, chars = stats[label]
+    share = questions / n
+    others = [v for k, v in stats.items() if k != label]
+    other_share = max(q / k_n for k_n, q, _ in others)
+    other_avg = sum(c for _, _, c in others) / sum(k_n for k_n, _, _ in others)
+    if questions >= 2 and share >= 0.5 and share > other_share and chars / n < other_avg:
+        return label
+    return None
 
 
 def is_interviewer_line(line: str, asker: str | None) -> bool:

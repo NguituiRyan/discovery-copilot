@@ -191,15 +191,15 @@ def test_same_quote_counted_once_across_kinds():
 
 def test_named_interviewer_is_found_by_their_questions():
     notes = ("Ryan: Wouldn't it be great to get an alert on your phone?\n"
-             "Wanjiru: Yes, that would be amazing.\n"
+             "Wanjiru: Yes, that would be amazing, I am always in town at the shop during the day.\n"
              "Ryan: When did you last lose a crop?\n"
              "Wanjiru: In March. I lost 40 crates to blight.\n"
              "Ryan (founder): What did that cost you?\n"
-             "Wanjiru: About 60,000 shillings.")
+             "Wanjiru: About 60,000 shillings, plus the fungicide I bought afterwards.")
     customer, leading, interviewer = pipeline.interviewee_passages(notes)
     assert len(interviewer) == 3 and all(line.startswith("Ryan") for line in interviewer)
     assert all(not p.startswith("Ryan") for p in customer)
-    assert leading == ["Wanjiru: Yes, that would be amazing."]
+    assert leading == ["Wanjiru: Yes, that would be amazing, I am always in town at the shop during the day."]
     # the founder's own words can no longer be verified as customer evidence
     assert not pipeline.verify_quote("Wouldn't it be great to get an alert on your phone?", "\n".join(customer))
 
@@ -220,14 +220,14 @@ def test_app_client_uses_configured_backups(monkeypatch):
 
 def test_named_interviewer_found_in_mixed_labels():
     notes = ("Q: Tell me about last season.\n"
-             "Wanjiru: It was hard, blight again.\n"
+             "Wanjiru: It was hard, blight came again in April and took most of the crop.\n"
              "Ryan: Wouldn't it be great to get an alert?\n"
-             "Wanjiru: Maybe.\n"
+             "Wanjiru: Maybe, if it is cheap and works without internet in the greenhouse.\n"
              "Ryan: What did you spend on fungicide?\n"
-             "Wanjiru: About 4,500.")
+             "Wanjiru: About 4,500 shillings on Ridomil that week, and more the week after.")
     customer, leading, interviewer = pipeline.interviewee_passages(notes)
     assert len(interviewer) == 3 and not any(p.startswith("Ryan") for p in customer)
-    assert leading == ["Wanjiru: Maybe."]
+    assert leading == ["Wanjiru: Maybe, if it is cheap and works without internet in the greenhouse."]
 
 
 def test_questioning_customer_is_not_taken_for_the_interviewer():
@@ -255,3 +255,30 @@ def test_customer_who_replies_to_q_lines_keeps_their_evidence():
     customer, _, interviewer = pipeline.interviewee_passages(notes)
     assert len(interviewer) == 3
     assert pipeline.verify_quote("I spent around 4,500 on chemicals that week alone.", "\n".join(customer))
+
+
+def test_rhetorical_customer_with_few_interviewer_questions_keeps_evidence():
+    notes = ("Ryan: Tell me about last season.\n"
+             "Wanjiru: Blight again. Why does it always come when I am away?\n"
+             "Ryan: Go on.\n"
+             "Wanjiru: I lost 40 crates. Who can afford that?\n"
+             "Wanjiru: My worker only noticed on Monday.")
+    customer, _, interviewer = pipeline.interviewee_passages(notes)
+    assert interviewer == []
+    assert pipeline.verify_quote("I lost 40 crates.", "\n".join(customer))
+
+
+def test_speaker_labels_from_transcription_tools():
+    notes = ("Speaker 1: How often do you visit the greenhouse?\n"
+             "Speaker 2: Two or three times a week, because I also run a shop in town and it is far.\n"
+             "Speaker 1: What happened the last time you lost a crop?\n"
+             "Speaker 2: Late blight in March, I lost almost 40 crates, about 60,000 shillings.")
+    customer, _, interviewer = pipeline.interviewee_passages(notes)
+    assert len(interviewer) == 2 and all(line.startswith("Speaker 1") for line in interviewer)
+
+
+def test_local_runs_never_fall_back_to_the_cloud(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_FALLBACKS", "openrouter:z-ai/glm-5.3:free,ollama:qwen3:8b")
+    assert [f.provider for f in main.make_client().fallbacks] == ["ollama"]
