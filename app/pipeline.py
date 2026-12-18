@@ -244,7 +244,13 @@ def extract_interview(llm: LLMClient, interview: dict) -> dict:
         "rejected_quotes": [],
         "weak_evidence": [],
         "leading_questions": find_leading_questions(text),
+        "interviewer_guess": None,
     }
+    lines = text.splitlines()
+    asker = questioning_speaker(lines)
+    if asker:  # say so on screen, so a wrong guess never silently drops a customer's words
+        result["interviewer_guess"] = next(
+            m.group(1) for m in map(SPEAKER_LINE.match, lines) if m and m.group(1).lower() == asker)
     customer, leading_answers, interviewer = interviewee_passages(text)
     def matches(quote: str, passages: list[str]) -> bool:
         return any(verify_quote(quote, passage) for passage in passages)

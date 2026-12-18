@@ -75,7 +75,8 @@ function renderExtractions() {
     const lead = x.leading_questions.length ? `<div class="flag"><b>${x.leading_questions.length} leading question(s) in your notes.</b> Answers to these are weak evidence.<ul>${x.leading_questions.map((q) => `<li>“${esc(q.question)}”: ${esc(q.why)}</li>`).join("")}</ul></div>` : "";
     const weak = x.weak_evidence.length ? `<details><summary>${x.weak_evidence.length} weak item(s) not counted as evidence: compliments, hypotheticals, answers to leading questions</summary>${x.weak_evidence.map((w) => `<div class="quote">“${esc(w.quote)}” <small>${esc(w.note)}</small></div>`).join("")}</details>` : "";
     const rej = x.rejected_quotes.length ? `<details><summary>${x.rejected_quotes.length} item(s) removed because the quote could not be verified as customer evidence</summary>${x.rejected_quotes.map((r) => `<div class="quote">${esc(r.label)}: “${esc(r.quote)}” ${r.reason ? `<small>${esc(r.reason)}</small>` : ""}</div>`).join("")}</details>` : "";
-    return `<div class="card"><h4>${esc(x.label)}</h4><div class="muted">${esc(x.segment)}</div><p>${esc(x.summary)}</p>${ev}${lead}${weak}${rej}</div>`;
+    const guess = x.interviewer_guess ? `<div class="flag">We treated <b>${esc(x.interviewer_guess)}</b>'s lines as your questions, because they are mostly short questions, so they don't count as customer evidence. If that's wrong, start your own lines with <b>Q:</b> and run again.</div>` : "";
+    return `<div class="card"><h4>${esc(x.label)}</h4><div class="muted">${esc(x.segment)}</div><p>${esc(x.summary)}</p>${guess}${ev}${lead}${weak}${rej}</div>`;
   }).join("");
 }
 

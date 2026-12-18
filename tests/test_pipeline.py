@@ -282,3 +282,17 @@ def test_local_runs_never_fall_back_to_the_cloud(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.setenv("LLM_FALLBACKS", "openrouter:z-ai/glm-5.3:free,ollama:qwen3:8b")
     assert [f.provider for f in main.make_client().fallbacks] == ["ollama"]
+
+
+def test_interviewer_guess_is_shown_not_silent():
+    from app.llm import LLMClient, LLMConfig
+    notes = ("Speaker 1: How often do you visit the greenhouse?\n"
+             "Speaker 2: Two or three times a week, because I also run a shop in town and it is far.\n"
+             "Speaker 1: What happened the last time you lost a crop?\n"
+             "Speaker 2: Late blight in March, I lost almost 40 crates, about 60,000 shillings.")
+    llm = LLMClient(LLMConfig(provider="mock", base_url="", model="mock", api_key=""),
+                    mock=lambda task, user: {"pains": [], "workarounds": [], "money_signals": []})
+    result = pipeline.extract_interview(llm, {"id": "I1", "text": notes})
+    assert result["interviewer_guess"] == "Speaker 1"
+    plain = pipeline.extract_interview(llm, {"id": "I2", "text": "Q: Why?\nA: Because it rains a lot here."})
+    assert plain["interviewer_guess"] is None
