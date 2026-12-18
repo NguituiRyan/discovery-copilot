@@ -4,6 +4,7 @@ Copy each section into the matching Devpost field.
 
 - **Try it (free, no sign-up):** https://discovery-copilot-bnv9.onrender.com (free hosting: the first load after a quiet spell can take about a minute)
 - **Code:** https://github.com/NguituiRyan/discovery-copilot
+- **Demo video (2:45):** https://youtu.be/VmVl_pa1bXA
 
 ---
 
