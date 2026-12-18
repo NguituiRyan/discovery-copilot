@@ -55,7 +55,7 @@ Upload `docs/architecture.png` as an image on Devpost (the source is `docs/archi
 | Claude (Anthropic), via Claude Code | Anthropic | Helped write the code, tests and documentation during the build | Paid subscription, build time only, not used at runtime |
 | Codex (OpenAI) | OpenAI | Helped implement the evidence checks and their tests during the build | Paid ChatGPT subscription, build time only, not used at runtime |
 
-Calls per run: (number of interviews) + 3. Measured on the live app with the 5 sample interviews, in two separate runs: **8 model calls and about 11,200 to 12,400 tokens per run** (the app shows both at the end of every run).
+Calls per run: (number of interviews) + 3. Measured on the live app with the 5 sample interviews, in three separate runs: **8 model calls and about 11,000 to 12,400 tokens per run** (the app shows both at the end of every run).
 No paid credits, paid API plans or premium subscriptions are used at runtime.
 
 ## Time-Saved Report
