@@ -37,7 +37,7 @@ Discovery Copilot automates one concrete founder step: **synthesising customer d
 
 ## How we built it
 - Python FastAPI backend, stateless; plain HTML/CSS/JS front end that keeps the session in the browser.
-- Model access through any free OpenAI-compatible endpoint. The live demo runs NVIDIA Nemotron 3 Ultra (open weights) on OpenRouter's free tier with reasoning switched off, which makes each call about 7 times faster. If it is rate-limited, the app falls back to GLM 5.3 and then Gemma 4 (both open weights, both free). It also runs on Groq's free Llama 3.3 70B, Google AI Studio's free Gemini tier, or Ollama on a laptop.
+- Model access through any free OpenAI-compatible endpoint. The live demo runs NVIDIA Nemotron 3 Ultra (open weights) on OpenRouter's free tier with reasoning switched off, which makes each call about 7 times faster. If it is rate-limited, the app moves straight to Gemma 4 and then GLM 5.3 (both open weights, both free). It also runs on Groq's free Llama 3.3 70B, Google AI Studio's free Gemini tier, or Ollama on a laptop.
 - Speed: the interviews are read in parallel, so five interviews take about as long as one.
 - Reliability: JSON-mode prompts with schema descriptions; JSON repair and re-asking on bad output; back-off on free-tier rate limits; every evidence id the model cites is checked and unknown ones discarded; verdicts are corrected by code when they are not backed by cited evidence.
 - Automated tests run the whole flow against a mock model that deliberately misbehaves, to prove each safeguard works.
