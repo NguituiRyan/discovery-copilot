@@ -84,7 +84,9 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, **LLMConfig.from_env().public_info()}
+    client = make_client()
+    return {"ok": True, **client.config.public_info(),
+            "backups": [f.public_info() for f in client.fallbacks]}  # names only, never keys
 
 
 @app.post("/api/analyze")
