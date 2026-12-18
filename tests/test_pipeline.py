@@ -296,3 +296,24 @@ def test_interviewer_guess_is_shown_not_silent():
     assert result["interviewer_guess"] == "Speaker 1"
     plain = pipeline.extract_interview(llm, {"id": "I2", "text": "Q: Why?\nA: Because it rains a lot here."})
     assert plain["interviewer_guess"] is None
+
+
+def test_rate_limit_moves_to_the_next_model_without_waiting(monkeypatch):
+    import httpx, time as _time
+    from app.llm import LLMClient, LLMConfig
+    primary = LLMConfig(provider="openrouter", base_url="https://x", model="busy:free", api_key="k")
+    backup = LLMConfig(provider="openrouter", base_url="https://x", model="spare:free", api_key="k")
+    calls = []
+
+    def fake_post(self, cfg, messages, temperature):
+        calls.append(cfg.model)
+        if cfg.model == "busy:free":
+            request = httpx.Request("POST", "https://x")
+            raise httpx.HTTPStatusError("429", request=request, response=httpx.Response(429, request=request))
+        return {"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {"total_tokens": 5}}
+
+    monkeypatch.setattr(LLMClient, "_post", fake_post)
+    monkeypatch.setattr(_time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("should not wait")))
+    client = LLMClient(primary, fallbacks=[backup])
+    assert client.chat_json("s", "u") == {"ok": True}
+    assert calls == ["busy:free", "spare:free"]

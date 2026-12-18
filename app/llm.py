@@ -134,15 +134,16 @@ class LLMClient:
             )
 
         errors = []
-        for cfg in chain:
+        for index, cfg in enumerate(chain):
             try:
-                return self._chat_one(cfg, system, user, temperature, max_retries)
+                return self._chat_one(cfg, system, user, temperature, max_retries,
+                                      last=index == len(chain) - 1)
             except LLMError as exc:
                 errors.append(f"{cfg.provider}/{cfg.model}: {exc}")
         raise LLMError(" | ".join(errors)[:600])
 
     def _chat_one(self, cfg: LLMConfig, system: str, user: str, temperature: float,
-                  max_retries: int) -> dict:
+                  max_retries: int, last: bool = True) -> dict:
         messages = [
             {"role": "system", "content": system + "\nRespond with one valid JSON object only."},
             {"role": "user", "content": user},
@@ -167,6 +168,8 @@ class LLMClient:
                 code = exc.response.status_code
                 if code in (401, 403, 404):
                     break  # bad key or retired model: retrying won't help, try the next model
+                if code == 429 and not last:
+                    break  # rate-limited: move to the next free model now instead of waiting
                 time.sleep(4 * (attempt + 1) if code == 429 else 1)  # free tiers rate-limit; back off
             except httpx.HTTPError as exc:
                 last_error = str(exc) or exc.__class__.__name__
