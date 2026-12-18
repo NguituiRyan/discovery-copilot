@@ -71,7 +71,7 @@ Task: turn 5 customer interviews into themes, assumption decisions and a plan fo
 The manual times are our estimate from our own interview rounds. The app shows the real time taken at the end of each run.
 
 ## Responsible AI section
-- **Data used:** only the notes the founder pastes in. Nothing is stored on the server; the browser holds the session. Notes are sent to the chosen model provider to be read, so founders with sensitive notes can run it with Ollama locally.
+- **Data used:** only the notes the founder pastes in. Nothing is stored on the server; the browser holds the session. Notes are sent to the chosen model provider to be read, so founders with sensitive notes can run it with Ollama locally; a local run never falls back to a cloud model.
 - **Privacy:** we advise removing interviewees' full names and contact details before pasting. The sample data is synthetic.
 - **Known limitations:** small free models can miss evidence or group it oddly; the founder review exists for this reason. Quote checking catches invented quotes but not a real quote used out of context. The interviewer's own lines are excluded from evidence when they are labelled (Q:, Interviewer:, Me: and similar) or, in notes labelled by name, when that speaker mostly asks questions; unlabelled notes can't be separated this way, so the notes box asks founders to start their own lines with Q:. Theme strength counts interviews, so five interviews from the same kind of customer can look stronger than they are.
 - **Bias:** interview evidence reflects whoever the founder chose to talk to. The app points out leading questions and weak evidence, but cannot fix an unrepresentative sample; the memo states how many interviews were reviewed.
